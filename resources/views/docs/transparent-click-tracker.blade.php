@@ -23,21 +23,23 @@
 
     <h2>Tracking template</h2>
     <pre>{{ $template }}</pre>
-    <p><code>redirect={lpurl}</code> is the certification parameter. <code>final_url={lpurl}</code> is still accepted so existing campaigns keep working.</p>
+    <p><code>redirect={lpurl}</code> is the certification parameter. Only the visible <code>redirect</code> parameter selects the destination. Legacy alias-only templates must be migrated.</p>
 
     <h2>Registry (<code>cx_*</code>)</h2>
-    <p>Optional Clickronix keys: <code>cx_account</code>, <code>cx_campaign</code>, <code>cx_adgroup</code>, <code>cx_creative</code>, <code>cx_keyword</code>, plus device/network/match/placement. Google ValueTrack aliases (<code>campaignid</code>, <code>adgroupid</code>, …) are stored into the same registry.</p>
+    <p>Optional Clickronix keys may appear on the tracker request for server-side logging: <code>cx_account</code>, <code>cx_campaign</code>, <code>cx_adgroup</code>, <code>cx_creative</code>, <code>cx_keyword</code>, plus device/network/match/placement. These are not injected into the landing URL.</p>
 
     <h2>Audit ID</h2>
-    <p>Every tracker hit mints a <code>CXTRK_</code> id, logs it server-side, and forwards <code>cxtrk</code> on the landing URL so the landing visit can be joined to the click.</p>
+    <p>Valid tracker requests mint a <code>CXTRK_</code> id, attempt to log it server-side, and append <code>cxtrk</code> on the landing URL so the landing visit can be joined to the click. If <code>cxtrk</code> does not reach the browser (e.g. parallel tracking), join can still use <code>gclid</code> / <code>gbraid</code> / <code>wbraid</code>.</p>
 
     <h2>What this endpoint does not do</h2>
     <ul>
         <li>No fingerprint / bot scoring on <code>/click</code> (those run on the landing tag only).</li>
-        <li>Never blocks Google. Missing data still 302s to the landing URL when a redirect target is present.</li>
+        <li>Valid HTTPS requests receive a server-side 302; invalid or missing redirect targets receive 400. Rate limits may return 429.</li>
     </ul>
 
+    <p>Only <code>cxtrk</code> is added to the destination. Existing destination query parameters and fragments are preserved. Outer campaign values are not forwarded onto the landing URL.</p>
+
     <h2>Certification window</h2>
-    <p class="note">Google Ads tracking-template review window referenced in the certification pack: 1 Sep – 30 Nov.</p>
+    <p class="note">Google Ads tracking-template review window: 1 Sep – 30 Nov.</p>
 </body>
 </html>

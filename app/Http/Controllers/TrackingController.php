@@ -49,8 +49,24 @@ class TrackingController extends Controller
         $params = GoogleAdsClickRedirect::parseClickRequest($request);
         $finalUrl = (string) ($params['final_url'] ?? '');
 
-        if ($finalUrl === '') {
-            return response('Missing redirect (or final_url)', 400);
+        if (
+            $finalUrl === '' ||
+            filter_var($finalUrl, FILTER_VALIDATE_URL) === false
+        ) {
+            return response('Invalid or missing redirect', 400);
+        }
+
+        $parts = parse_url($finalUrl);
+
+        if (
+            $parts === false ||
+            strtolower($parts['scheme'] ?? '') !== 'https' ||
+            empty($parts['host']) ||
+            isset($parts['user']) ||
+            isset($parts['pass']) ||
+            preg_match('/[\x00-\x20\x7F\\\\]/', $finalUrl)
+        ) {
+            return response('Invalid redirect destination', 400);
         }
 
         $cxtrkId = TransparentClickTracker::mintId();

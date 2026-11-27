@@ -15,11 +15,16 @@ class TransparentClickTrackerTest extends TestCase
         $this->assertMatchesRegularExpression('/^CXTRK_[A-F0-9]{16}$/', $id);
     }
 
-    public function test_landing_url_prefers_redirect_over_final_url(): void
+    public function test_landing_url_requires_redirect_and_matching_aliases(): void
     {
-        $request = Request::create('/click?redirect=https://a.example/x&final_url=https://b.example/y', 'GET');
+        $ok = Request::create('/click?redirect=https://a.example/x&final_url=https://a.example/x', 'GET');
+        $this->assertSame('https://a.example/x', TransparentClickTracker::landingUrl($ok));
 
-        $this->assertSame('https://a.example/x', TransparentClickTracker::landingUrl($request));
+        $conflict = Request::create('/click?redirect=https://a.example/x&final_url=https://b.example/y', 'GET');
+        $this->assertSame('', TransparentClickTracker::landingUrl($conflict));
+
+        $aliasOnly = Request::create('/click?final_url=https://a.example/x', 'GET');
+        $this->assertSame('', TransparentClickTracker::landingUrl($aliasOnly));
     }
 
     public function test_cxtrk_is_read_from_landing_url(): void

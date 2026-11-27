@@ -27,30 +27,13 @@ final class GoogleAdsClickRedirect
     ];
 
     /** @var list<string> */
-    public const FORWARD_QUERY_KEYS = [
-        'gclid',
-        'gbraid',
-        'wbraid',
-        'adgroup_id',
-        'keyword',
-        'source',
-        'device',
-        'network',
-        'matchtype',
-        'creative',
-        'placement',
-        'gad_source',
-    ];
+    public const FORWARD_QUERY_KEYS = ['cxtrk'];
 
     public static function trackingTemplateUrl(?string $baseUrl = null): string
     {
         $base = TransparentClickTracker::baseUrl($baseUrl);
 
-        return $base . '/click?redirect={lpurl}&final_url={lpurl}&source=google_ads'
-            . '&cx_campaign={campaignid}&cx_adgroup={adgroupid}&cx_creative={creative}&cx_keyword={keyword}'
-            . '&adgroup_id={adgroupid}&keyword={keyword}&device={device}&network={network}'
-            . '&matchtype={matchtype}&creative={creative}&placement={placement}';
-    }
+        return $base . '/click?redirect={lpurl}';    }
 
     /**
      * @return array<string, mixed>
@@ -147,7 +130,7 @@ final class GoogleAdsClickRedirect
     }
 
     /**
-     * Build landing URL with click params forwarded for the site tag.
+     * Build landing URL. Only appends Clickronix non-foreign param cxtrk.
      */
     public static function buildRedirectUrl(string $finalUrl, array $params): string
     {
@@ -156,46 +139,23 @@ final class GoogleAdsClickRedirect
             return '/';
         }
 
-        $parts = parse_url($finalUrl);
-        if ($parts === false || empty($parts['scheme']) || empty($parts['host'])) {
+        $id = $params['cxtrk'] ?? '';
+        if (! is_string($id) || ! preg_match('/^CXTRK_[A-F0-9]{16}$/D', $id)) {
             return $finalUrl;
         }
 
-        $query = [];
-        if (! empty($parts['query'])) {
-            parse_str((string) $parts['query'], $query);
+        $pieces = explode('#', $finalUrl, 2);
+        $url = $pieces[0];
+        $query = parse_url($url, PHP_URL_QUERY);
+        if (is_string($query) && preg_match('/(?:^|&)cxtrk(?:=|&|$)/i', $query)) {
+            return $finalUrl;
         }
 
-        if (! empty($params['gclid'])) {
-            $query['gclid'] = $params['gclid'];
-        }
-        if (! empty($params['gbraid'])) {
-            $query['gbraid'] = $params['gbraid'];
-        }
-        if (! empty($params['wbraid'])) {
-            $query['wbraid'] = $params['wbraid'];
-        }
-        if (! empty($params['keyword'])) {
-            $query['keyword'] = $params['keyword'];
-        }
-        if (! empty($params['source'])) {
-            $query['source'] = $params['source'];
-        }
-        if (! empty($params['cxtrk'])) {
-            $query['cxtrk'] = $params['cxtrk'];
-        }
-        foreach (['adgroup_id', 'device', 'network', 'matchtype', 'creative', 'placement'] as $key) {
-            if (! empty($params[$key])) {
-                $query[$key] = $params[$key];
-            }
-        }
+        $separator = ! str_contains($url, '?')
+            ? '?'
+            : (str_ends_with($url, '?') || str_ends_with($url, '&') ? '' : '&');
 
-        $path = $parts['path'] ?? '/';
-        $port = isset($parts['port']) ? ':' . $parts['port'] : '';
-        $fragment = isset($parts['fragment']) ? '#' . $parts['fragment'] : '';
-        $queryString = $query !== [] ? '?' . http_build_query($query) : '';
-
-        return $parts['scheme'] . '://' . $parts['host'] . $port . $path . $queryString . $fragment;
+        return $url.$separator.'cxtrk='.rawurlencode($id).(isset($pieces[1]) ? '#'.$pieces[1] : '');
     }
 
     /**

@@ -47,14 +47,31 @@ final class TransparentClickTracker
 
     public static function landingUrl(Request $request): string
     {
-        foreach (['redirect', 'final_url', 'url', 'lpurl'] as $key) {
-            $value = trim((string) $request->query($key, ''));
-            if ($value !== '') {
-                return $value;
+        $redirect = $request->query('redirect');
+
+        if (! is_string($redirect)) {
+            return '';
+        }
+
+        $redirect = trim($redirect);
+
+        if ($redirect === '') {
+            return '';
+        }
+
+        foreach (['final_url', 'url', 'lpurl'] as $alias) {
+            $value = $request->query($alias);
+
+            if (
+                $value !== null &&
+                (! is_string($value) ||
+                 trim($value) !== $redirect)
+            ) {
+                return '';
             }
         }
 
-        return '';
+        return $redirect;
     }
 
     /**
