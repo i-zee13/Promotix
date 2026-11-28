@@ -57,6 +57,9 @@ Route::match(['post', 'options'], '/api/v1/conversion', [\App\Http\Controllers\C
 Route::match(['post', 'options'], '/api/v1/ticket', [\App\Http\Controllers\PublicTicketController::class, 'store'])
     ->middleware('throttle:60,1')
     ->name('api.v1.ticket');
+Route::match(['post', 'options'], '/api/ticket', [\App\Http\Controllers\PublicTicketController::class, 'store'])
+    ->middleware('throttle:60,1')
+    ->name('api.ticket');
 Route::get('/docs/click-tracker', function () {
     return response()->view('docs.transparent-click-tracker', [
         'trackerHost' => \App\Support\TransparentClickTracker::baseUrl(),

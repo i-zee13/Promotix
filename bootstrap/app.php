@@ -23,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
             '/click',
             '/api/v1/conversion',
             '/api/v1/ticket',
+            '/api/ticket',
             '/api/admin/*',
             '/stripe/webhook',
         ]);
