@@ -147,8 +147,13 @@ final class GoogleAdsClickRedirect
         $pieces = explode('#', $finalUrl, 2);
         $url = $pieces[0];
         $query = parse_url($url, PHP_URL_QUERY);
-        if (is_string($query) && preg_match('/(?:^|&)cxtrk(?:=|&|$)/i', $query)) {
-            return $finalUrl;
+        if (is_string($query)) {
+            foreach (explode('&', $query) as $pair) {
+                $key = explode('=', $pair, 2)[0];
+                if (strcasecmp(urldecode($key), 'cxtrk') === 0) {
+                    return $finalUrl;
+                }
+            }
         }
 
         $separator = ! str_contains($url, '?')

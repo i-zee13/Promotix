@@ -36,6 +36,29 @@ class GoogleAdsClickRedirectTest extends TestCase
         $this->assertStringNotContainsString('adgroup_id=', $redirect);
     }
 
+    public function test_build_redirect_skips_when_cxtrk_already_present_case_insensitive(): void
+    {
+        $landing = 'https://example.com/?CXTRK=existing';
+        $redirect = GoogleAdsClickRedirect::buildRedirectUrl($landing, [
+            'cxtrk' => 'CXTRK_0123456789ABCDEF',
+        ]);
+
+        $this->assertSame($landing, $redirect);
+    }
+
+    public function test_build_redirect_skips_when_cxtrk_key_is_percent_encoded(): void
+    {
+        $partial = 'https://example.com/?%63xtrk=existing';
+        $this->assertSame($partial, GoogleAdsClickRedirect::buildRedirectUrl($partial, [
+            'cxtrk' => 'CXTRK_0123456789ABCDEF',
+        ]));
+
+        $full = 'https://example.com/?%63%78%74%72%6b=existing';
+        $this->assertSame($full, GoogleAdsClickRedirect::buildRedirectUrl($full, [
+            'cxtrk' => 'CXTRK_0123456789ABCDEF',
+        ]));
+    }
+
     public function test_parse_click_accepts_redirect_alias_and_cx_registry(): void
     {
         $request = Request::create(
