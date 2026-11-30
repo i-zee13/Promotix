@@ -1,12 +1,11 @@
 # Known limitations
 
-1. **Production HTTP evidence** — not captured in this session (authorization required).
-2. **Live Google Ads templates** — customer account configurations not readable from the repo.
-3. **Parallel tracking E2E** — isolation/unit covered; not verified with live Ads parallel traffic.
-4. **PaidMarketingVisit/Click** — still written from eligible `/click` server capture; only `visits` insert is gated off by default.
-5. **Rate limit** — default 600/min/IP is an engineering assumption without production traffic telemetry; abuse protection retained via named limiter (not removed).
-6. **Final URL suffix** — empty by default; do not invent fake GCLIDs.
-7. **Google certification approval** — remains pending until Google grants it.
-8. **Local broader PHPUnit** — MySQL unavailable → RefreshDatabase errors; re-run on CI/staging.
-9. **True DB-level concurrency locks** — concurrent-style tests serialize two joins; production relies on `whereNull('landing_visit_id')` conditional updates (no row lock migration added).
-10. **Config cache** — stale `bootstrap/cache/config.php` can force DB cache/session locally; clear before verification.
+1. **Live Google Ads tracking templates** — account/campaign UI settings **NOT VERIFIED** from this package (manual check required).
+2. **Production log / 429 / WAF scan** — **NOT VERIFIED** without SSH from the verification agent; curl scope showed none.
+3. **Full MySQL PHPUnit suite** — **OUTSTANDING** on isolated CI/MySQL; **forbidden** against production DB.
+4. **Full redirect-chain follow** — certification evidence uses first-hop `--max-redirs 0`; multi-hop follow not required for transparency proof and was not recorded as a full chain dump.
+5. **PaidMarketingVisit/Click** — may still be written from eligible `/click` server capture; browser `visits` insert remains off when `CLICK_TRACKER_CREATE_BROWSER_VISIT=false`.
+6. **Rate limit 600/min/IP** — configured and observed in headers; not load-tested.
+7. **True DB row-lock concurrency** — isolation tests cover conditional updates; no new DB lock migration.
+8. **Google certification approval** — pending Google; do not display a certified badge.
+9. **Baseline unrelated test failures** — `SessionBehaviorTimelineTest`, `ExampleTest` fail on `10c22ad` as well; left untouched.

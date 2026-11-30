@@ -1,0 +1,134 @@
+# Google Transparent Click Tracker — certification submission package
+
+**Status:** Ready for **manual** Google application completion.  
+**Do not auto-submit.** Approval remains pending until Google grants it.
+
+**Deployed production:** `app.clickronix.com` · `/var/www/Promotix` · `revamp` @ `6d4f9f3`  
+**Evidence folder:** `docs/google-click-tracker-certification/`  
+**Public docs:** https://app.clickronix.com/docs/click-tracker  
+**Tracker endpoint:** https://app.clickronix.com/click  
+**Contact:** support@clickronix.com · **Org:** Clickronix LLC
+
+---
+
+## Copy-ready application answers
+
+### Organization / product
+
+- **Company / organization:** Clickronix LLC  
+- **Product name:** Clickronix Transparent Click Tracker  
+- **Support / contact email:** support@clickronix.com  
+- **Certification / tracking host:** app.clickronix.com  
+- **Public documentation URL:** https://app.clickronix.com/docs/click-tracker  
+
+### Tracking template (paste into Google Ads Tracking template field)
+
+```text
+https://app.clickronix.com/click?redirect={lpurl}
+```
+
+### How the tracker works (short)
+
+Google Ads sends the click to Clickronix `GET /click` with a visible `redirect` parameter containing the Final URL (`{lpurl}`). Clickronix validates the destination and returns a **server-side HTTP 302** to that declared URL. Fraud detection and analytics on the landing page are separate and are **not** claimed as Google click-tracker certification.
+
+### Transparency parameter
+
+`redirect` — the only parameter that selects the immediate next-hop destination. It is visible in the tracking template.
+
+### Destination addition (disclosed)
+
+`cxtrk` — Clickronix-generated correlation id (`CXTRK_` + 16 hex), appended to the landing URL only when generated and not already present (including case/encoded key variants). Existing destination query parameters and fragments are preserved.
+
+### Tracker-side metadata (not appended to destination)
+
+`cx_account`, `cx_campaign`, `cx_adgroup`, `cx_creative`, `cx_keyword`, `cx_device`, `cx_network`, `cx_matchtype`, `cx_placement`
+
+### Legacy metadata aliases (tracker-side)
+
+`campaign_id`, `campaignid`, `gad_campaignid`, `adgroup_id`, `adgroupid`, `creative`, `keyword`, `device`, `network`, `matchtype`, `placement`
+
+### Destination compatibility aliases
+
+`final_url`, `url`, `lpurl` — accepted only when they match `redirect`. Alias-only or conflicting values are rejected (HTTP 400).
+
+### Parallel tracking
+
+Google Ads parallel tracking may execute the tracker in the background while the visitor goes directly to the Final URL. Missing `cxtrk` in the browser is expected in that mode; correlation uses available reliable identifiers under verified domain ownership, or leaves events unjoined.
+
+### What we do **not** claim
+
+- Google Ads API / OAuth connection ≠ click-tracker certification  
+- Not every Google click is joined to a browser session  
+- Fraud / bot scoring on `/click` is not performed  
+- No “Google certified” badge while pending approval  
+
+---
+
+## Sanitized HTTP evidence (production)
+
+First-hop only (`--max-redirs 0`). Timestamps: operator **2026-11-30 05:34:19 / 05:35:30 UTC**; nested/docs follow-up **05:36:48 UTC**. Deployed commit **`6d4f9f3`**.
+
+### Valid redirect (sanitized)
+
+```text
+GET /click?redirect=https%3A%2F%2Fclickronix.com%2F%3Futm_source%3Dqa%26a%3D1%26a%3D2
+HTTP/1.1 302
+Location: https://clickronix.com/?utm_source=qa&a=1&a=2&cxtrk=CXTRK_<redacted>
+X-RateLimit-Limit: 600
+(no Set-Cookie in verified responses)
+```
+
+### Nested destination (sanitized)
+
+```text
+Location: https://example.org/outer?redirect=https%3A%2F%2Fclickronix.com%2Finner%3Fx%3D1&cxtrk=CXTRK_<redacted>#frag
+HTTP/1.1 302
+X-RateLimit-Limit: 600
+```
+
+### Rejected cases
+
+| Case | Status |
+|------|--------|
+| Missing `redirect` | 400 |
+| Duplicate `redirect` | 400 |
+| Conflicting `final_url` | 400 |
+| `http://` destination | 400 |
+
+### Public docs
+
+```text
+GET https://app.clickronix.com/docs/click-tracker → 200 (unauthenticated)
+```
+
+Full parameter registry verified in live HTML (see `PRODUCTION_VERIFICATION.md`).
+
+---
+
+## Parameter disclosure (submission table)
+
+| Parameter | Role |
+|-----------|------|
+| `redirect` | Transparency / next-hop destination |
+| `cxtrk` | Conditional Clickronix destination addition |
+| `cx_*` (9 keys) | Tracker-side registry metadata only |
+| Legacy aliases | Map into registry; not forwarded to landing |
+| `final_url` / `url` / `lpurl` | Compatibility aliases; must match `redirect` |
+
+See also: `PARAMETER_DISCLOSURE.md`
+
+---
+
+## Remaining genuine blockers before clicking “Submit” in Google’s form
+
+1. **Live Google Ads account/campaign Tracking template audit** — confirm each relevant Ads entity uses `https://app.clickronix.com/click?redirect={lpurl}` (manual/UI; **not verified** in this package).  
+2. **Business / company fields** in Google’s form (legal entity details, product screenshots, privacy/terms URLs) — product/owner responsibility.  
+3. **Optional:** isolated MySQL full PHPUnit on CI (explicitly outstanding; **not** a Google transparency blocker if HTTP evidence is accepted).  
+4. **Optional:** production log scan for 429/WAF (SSH) — not observed on verified curls.
+
+**Not blockers for submission of the tracker behavior itself (given operator HTTP evidence):**
+
+- Core P0 redirect transparency (verified in production)  
+- Docs disclosure (verified live)  
+- Rate limit 600 + sessionless `/click` (verified)  
+- Nested URL preservation (verified)

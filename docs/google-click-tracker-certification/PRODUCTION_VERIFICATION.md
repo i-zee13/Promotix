@@ -1,80 +1,18 @@
 # Production verification log
 
-## Rollback checkpoint (pre-release)
+## Deployed revision
 
 | Item | Value |
 |------|-------|
-| Local branch | `revamp` |
-| Pre-change baseline | `10c22ad6d0ce92581e1786c129cbf853c79e235e` |
+| Production directory | `/var/www/Promotix` |
+| Branch | `revamp` |
+| Deployed commit | `6d4f9f3` |
+| Rollback reference | `10c22ad` |
 | Remote | `origin` / `https://github.com/i-zee13/Promotix.git` |
-| Production SSH target | `u124720530@145.79.26.215:65002` (Hostinger) |
-| Live DB tunnel note | `scripts/live-db-tunnel.sh` — **never** run RefreshDatabase against live DB |
+| Operator HTTP verification (UTC) | 2026-11-30 **05:34:19** and **05:35:30** |
+| Follow-up nested/docs check (UTC) | 2026-11-30 **05:36:48** |
 
-## Baseline unrelated failures (confirmed on `10c22ad`)
-
-| Test | On baseline? |
-|------|----------------|
-| `SessionBehaviorTimelineTest::test_builds_named_timeline_from_mixed_events` | **Yes — fails** |
-| `ExampleTest::test_the_application_returns_a_successful_response` | **Yes — fails** |
-
-Do not change unrelated code to force these green.
-
-## Isolated regression (this machine)
-
-| Run | Result |
-|-----|--------|
-| Certification suite | **PASS 41/41** (92 asserts) |
-| Full suite + `DB_CONNECTION=sqlite DB_DATABASE=:memory:` | 321 tests · **16 failures** · **0 cert-related** (Auth/Profile/onboarding/Example/SessionBehaviorTimeline) |
-| Docker MySQL isolated | **BLOCKED** — Docker socket permission denied in agent environment |
-| Live Hostinger MySQL for PHPUnit | **FORBIDDEN** by `scripts/live-db-tunnel.sh` safety note |
-
-## Live production probe (pre-deploy of this release) — 2026-11-30T05:27:53Z
-
-Environment: `https://app.clickronix.com` · QA destination `https://clickronix.com/...` · `--max-redirs 0`
-
-| Test ID | Result | Notes |
-|---------|--------|-------|
-| RED-01 valid | **PASS** | `302` · `Location: https://clickronix.com/?utm_source=qa&a=1&a=2&cxtrk=CXTRK_…` |
-| RED-02 missing | **PASS** | `400` |
-| RED-04 conflict | **PASS** | `400` |
-| RED-03 duplicate redirect | **FAIL (live pre-deploy)** | `302` — duplicate rejection **not** on live yet |
-| Docs HTTP | **PASS** `200` | Content still **old** docs (not full Nov-30 disclosure) |
-| Rate limit header | **OLD** | `X-RateLimit-Limit: 120` (expected post-deploy: `600` via `click-tracker`) |
-| Cookie side effects | **PRESENT** | `Set-Cookie: XSRF-TOKEN` + session — session/CSRF exclusion **not** live yet |
-| Unexpected auth/WAF | **None observed** | Direct 302/400 from app |
-
-**Conclusion:** Live already has core transparent redirect + conflict rejection from earlier deploys. This release still needs deploy for: duplicate-key rejection, 600/min limiter, sessionless `/click`, P1.1/P1.2, updated docs/UI.
-
-## Deployment status
-
-| Step | Status |
-|------|--------|
-| Rollback checkpoint | `10c22ad` |
-| Release commit | `52f20af` — *Harden transparent click tracker for Google certification.* |
-| Push to `origin/revamp` | **DONE** (`10c22ad..52f20af`) |
-| SSH pull on Hostinger | **BLOCKED** — agent has no SSH password/key auth (`Permission denied (publickey,password)`) |
-| Post-deploy re-curl | **NOT RUN** (awaiting server pull) |
-
-### Operator deploy (run with SSH access)
-
-```bash
-ssh -p 65002 u124720530@145.79.26.215
-# cd to the live app root (commonly /var/www/Promotix or Hostinger domain path)
-git fetch origin
-git rev-parse HEAD   # record pre-pull rollback SHA
-git checkout revamp
-git pull origin revamp   # expect 52f20af
-# ensure .env has the four CLICK_TRACKER_* values; preserve everything else
-php artisan migrate --force   # expect nothing pending
-php artisan config:clear && php artisan route:clear && php artisan view:clear
-# php artisan config:cache   # only after env verified
-php artisan queue:restart    # if used
-git rev-parse HEAD           # confirm 52f20af
-```
-
-Then re-run RED curls from `DEPLOYMENT_AND_POSTDEPLOY.md` and append results here.
-
-## Required production env (apply on server before `config:cache`)
+## Production configuration (operator-confirmed)
 
 ```
 CLICK_TRACKER_URL=https://app.clickronix.com
@@ -83,13 +21,87 @@ CLICK_TRACKER_RATE_LIMIT_PER_MINUTE=600
 CLICK_TRACKER_FINAL_URL_SUFFIX=
 ```
 
-Preserve all other env vars.
+Laravel config/route/view caches cleared. Route uses `throttle:click-tracker`.
 
-## Post-deploy commands (run after SSH deploy succeeds)
+## Operator-provided first-hop HTTP results (post-deploy)
 
-See `DEPLOYMENT_AND_POSTDEPLOY.md`. Re-run the same RED matrix and confirm:
+QA host: `https://app.clickronix.com` · destinations under `https://clickronix.com/...` · GET · `--max-redirs 0`
 
-- `X-RateLimit-Limit: 600` (or configured value)
-- No `Set-Cookie` session/XSRF on `/click` and `/docs/click-tracker`
-- RED-03 duplicate → `400`
-- Docs contain full `cx_*` registry table
+| Test ID | Result | Evidence notes |
+|---------|--------|----------------|
+| RED-01 valid HTTPS | **PASS** | HTTP **302**; immediate Location = declared destination |
+| Destination preservation | **PASS** | UTM preserved; duplicate query keys preserved; fragment preserved |
+| Conditional `cxtrk` | **PASS** | Generated `CXTRK_…` appended when absent |
+| Existing `cxtrk` | **PASS** | Preserved without duplication |
+| Foreign request-side injection | **PASS** | Blocked (not independently appended) |
+| RED-02 missing redirect | **PASS** | HTTP **400** |
+| RED-03 duplicate redirect | **PASS** | HTTP **400** |
+| RED-04 conflicting alias | **PASS** | HTTP **400** |
+| HTTP (non-HTTPS) destination | **PASS** | HTTP **400** |
+| Rate-limit header | **PASS** | `X-RateLimit-Limit: **600**` |
+| Session / XSRF cookies | **PASS** | Absent in tested `/click` responses |
+| Docs endpoint | **PASS** | `GET /docs/click-tracker` → HTTP **200**, no auth |
+| Unexpected auth / WAF / intermediary | **PASS (observed)** | No unexpected challenges/intermediaries in tested responses |
+
+## Follow-up verification (agent, post-operator deploy)
+
+### 1) Live documentation content — 2026-11-30T05:36:48Z
+
+`https://app.clickronix.com/docs/click-tracker` → **200**
+
+Confirmed present in live HTML:
+
+- Template: `https://app.clickronix.com/click?redirect={lpurl}`
+- Org: Clickronix LLC · contact `support@clickronix.com` · host `app.clickronix.com`
+- Full registry: `cx_account`, `cx_campaign`, `cx_adgroup`, `cx_creative`, `cx_keyword`, `cx_device`, `cx_network`, `cx_matchtype`, `cx_placement`
+- `redirect`, `cxtrk`, destination aliases `final_url` / `url` / `lpurl`
+- Legacy aliases including `campaign_id`, `campaignid`, `gad_campaignid`, `adgroup_id`, `adgroupid`, `creative`, `keyword`, `device`, `network`, `matchtype`, `placement`
+- Parallel tracking disclosure; tracker-side metadata not independently appended; Google Ads API ≠ certification
+
+### 2) Nested tracking URL + fragment — 2026-11-30T05:36:48Z
+
+Request destination (declared `redirect`):
+
+`https://example.org/outer?redirect=https%3A%2F%2Fclickronix.com%2Finner%3Fx%3D1#frag`
+
+Immediate response:
+
+- HTTP **302**
+- `Location: https://example.org/outer?redirect=https%3A%2F%2Fclickronix.com%2Finner%3Fx%3D1&cxtrk=CXTRK_66F4F9A3482BB457#frag`
+- Nested `redirect=` target **unchanged**; fragment preserved; only `cxtrk` added
+- `X-RateLimit-Limit: 600`
+- **No** `Set-Cookie`
+
+Sanitized fragment recheck:
+
+- `Location: https://clickronix.com/?utm_source=qa&a=1&a=2&cxtrk=CXTRK_…#section` · **302** · limit 600
+
+QA destination ownership check (direct, not via `/click` follow): `https://clickronix.com/?utm_source=qa` → HTTP **200**, 0 redirects.
+
+**Full multi-hop chain following from `/click` was not executed** (first-hop transparency is the certification evidence; operator/agent used `--max-redirs 0`).
+
+### 3) Live Google Ads tracking templates
+
+**NOT VERIFIED** — no authorized Google Ads API/UI read access from this session; no live DB tunnel. Repo generators emit the correct template; live account/campaign settings require manual/UI confirmation.
+
+### 4) Production logs / 429 / WAF
+
+**NOT VERIFIED** — SSH to production still unavailable from this agent (`Permission denied`). Operator reported no unexpected auth/WAF on tested curls. Log review remains an operator task if needed.
+
+## Isolated automated tests (not production DB)
+
+| Run | Result |
+|-----|--------|
+| Certification PHPUnit | **PASS 41/41** |
+| Full suite on sqlite `:memory:` | 321 tests · 16 failures · **0 cert-related** |
+| Full MySQL RefreshDatabase suite | **OUTSTANDING** — requires isolated MySQL/CI; **must not** use production DB |
+| Baseline unrelated failures on `10c22ad` | Confirmed (`SessionBehaviorTimelineTest`, `ExampleTest`) |
+
+## Deployment status
+
+| Step | Status |
+|------|--------|
+| Code on `origin/revamp` | `6d4f9f3` (includes `52f20af` hardening) |
+| Production pull | **DONE** (operator) |
+| Env + cache clear | **DONE** (operator) |
+| Post-deploy HTTP matrix | **DONE** (operator + nested/docs follow-up) |
