@@ -49,10 +49,30 @@ Environment: `https://app.clickronix.com` · QA destination `https://clickronix.
 
 | Step | Status |
 |------|--------|
-| Code commit on `revamp` | See git log after release commit |
-| Push to `origin` | Pending / as executed |
-| SSH pull on Hostinger `/var/www/Promotix` (or actual path) | **BLOCKED** — `Permission denied (publickey,password)` without interactive password / `LIVE_SSH_PASSWORD` |
-| Post-deploy re-curl | **NOT RUN** (deploy not completed) |
+| Rollback checkpoint | `10c22ad` |
+| Release commit | `52f20af` — *Harden transparent click tracker for Google certification.* |
+| Push to `origin/revamp` | **DONE** (`10c22ad..52f20af`) |
+| SSH pull on Hostinger | **BLOCKED** — agent has no SSH password/key auth (`Permission denied (publickey,password)`) |
+| Post-deploy re-curl | **NOT RUN** (awaiting server pull) |
+
+### Operator deploy (run with SSH access)
+
+```bash
+ssh -p 65002 u124720530@145.79.26.215
+# cd to the live app root (commonly /var/www/Promotix or Hostinger domain path)
+git fetch origin
+git rev-parse HEAD   # record pre-pull rollback SHA
+git checkout revamp
+git pull origin revamp   # expect 52f20af
+# ensure .env has the four CLICK_TRACKER_* values; preserve everything else
+php artisan migrate --force   # expect nothing pending
+php artisan config:clear && php artisan route:clear && php artisan view:clear
+# php artisan config:cache   # only after env verified
+php artisan queue:restart    # if used
+git rev-parse HEAD           # confirm 52f20af
+```
+
+Then re-run RED curls from `DEPLOYMENT_AND_POSTDEPLOY.md` and append results here.
 
 ## Required production env (apply on server before `config:cache`)
 
