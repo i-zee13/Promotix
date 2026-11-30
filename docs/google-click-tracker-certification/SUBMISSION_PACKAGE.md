@@ -119,16 +119,23 @@ See also: `PARAMETER_DISCLOSURE.md`
 
 ---
 
+## Revised gates
+
+See **`GATES_G1_G9.md`** (client G1–G9 matrix). Do not use the older G1–G8 numbering for this handover.
+
+Operator remaining steps (single checklist): **`OPERATOR_REMAINING_CHECKLIST.md`**
+
 ## Remaining genuine blockers before clicking “Submit” in Google’s form
 
-1. **Live Google Ads account/campaign Tracking template audit** — confirm each relevant Ads entity uses `https://app.clickronix.com/click?redirect={lpurl}` (manual/UI; **not verified** in this package).  
-2. **Business / company fields** in Google’s form (legal entity details, product screenshots, privacy/terms URLs) — product/owner responsibility.  
-3. **Optional:** isolated MySQL full PHPUnit on CI (explicitly outstanding; **not** a Google transparency blocker if HTTP evidence is accepted).  
-4. **Optional:** production log scan for 429/WAF (SSH) — not observed on verified curls.
+1. **G5 — Live Google Ads Tracking template + built-in Test** for accounts under review.  
+2. **Google form business fields** (legal entity, screenshots, privacy/terms as required).  
+3. **Optional:** deploy docs commit so live page includes the new encoded-example block (registry already live).  
+4. **Optional:** SSH log/WAF review; isolated MySQL full PHPUnit (never production DB).
 
-**Not blockers for submission of the tracker behavior itself (given operator HTTP evidence):**
+**Not blockers for tracker transparency evidence itself:**
 
-- Core P0 redirect transparency (verified in production)  
-- Docs disclosure (verified live)  
-- Rate limit 600 + sessionless `/click` (verified)  
-- Nested URL preservation (verified)
+- Core P0 redirect matrix (prod @ `6d4f9f3`)  
+- TLS for `app.clickronix.com`  
+- Rate limit 600 + sessionless `/click`  
+- Nested URL preservation  
+- Isolation suite (joinLandingVisit)

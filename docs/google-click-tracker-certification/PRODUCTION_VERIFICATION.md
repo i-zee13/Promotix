@@ -101,7 +101,55 @@ QA destination ownership check (direct, not via `/click` follow): `https://click
 
 | Step | Status |
 |------|--------|
-| Code on `origin/revamp` | `6d4f9f3` (includes `52f20af` hardening) |
+| Code on production | **`6d4f9f3`** (includes `52f20af` hardening) |
 | Production pull | **DONE** (operator) |
 | Env + cache clear | **DONE** (operator) |
-| Post-deploy HTTP matrix | **DONE** (operator + nested/docs follow-up) |
+| Post-deploy HTTP matrix | **DONE** (operator + nested/docs/TLS/edge follow-up) |
+
+## Additional edge verification — 2026-11-30 ~07:06 UTC
+
+External network: agent egress to `167.172.159.224` (app.clickronix.com). No `curl -k`.
+
+### TLS (G2)
+
+| Field | Value |
+|-------|--------|
+| Subject CN | `app.clickronix.com` |
+| SAN | `app.clickronix.com`, `www.app.clickronix.com` |
+| Issuer | Let's Encrypt YE1 (US) |
+| notBefore | Oct 20 09:26:01 2026 GMT |
+| notAfter | Jan 18 09:26:00 2027 GMT |
+| Protocol | TLS 1.3 |
+
+### Extra first-hop cases
+
+| Case | HTTP | Location notes |
+|------|------|----------------|
+| Encoded example `redirect=https%3A%2F%2Fclickronix.com%2F` | 302 | `https://clickronix.com/?cxtrk=CXTRK_…` · limit 600 |
+| `javascript:` | 400 | |
+| `data:` | 400 | |
+| `file:` | 400 | |
+| `http://` | 400 | |
+| `https://user:pass@…` | 400 | |
+| Existing `%63xtrk=existing` | 302 | Location unchanged (no second cxtrk) |
+| Existing `CXTRK=existing` | 302 | Location unchanged |
+| Nested + `#frag` | 302 | Nested redirect target preserved |
+
+### Privacy
+
+`https://clickronix.com/privacy-policy` → **200**
+
+### Automated named suite (local, not prod DB)
+
+```text
+OK (41 tests, 92 assertions)
+```
+
+Full list: see `PHASE_A_B_HANDOVER.md` §B5.
+
+### Still NOT VERIFIED
+
+- Live Google Ads installed templates / built-in Test  
+- Production nginx/laravel log WAF/429 review (SSH)  
+- Full MySQL PHPUnit on isolated CI  
+- Dedicated non-clickronix advertiser QA Final URL campaign test  

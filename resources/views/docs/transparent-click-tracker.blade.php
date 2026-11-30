@@ -26,8 +26,12 @@
     <p class="note">Public tracker documentation. Landing-page fraud detection and analytics are separate product features and are not claimed as Google click-tracker certification.</p>
 
     <h2>Tracking template</h2>
+    <p class="note">Copy the template below as plain text into Google Ads. Do not treat unresolved <code>{lpurl}</code> as a browser link.</p>
     <pre>{{ $template }}</pre>
     <p>Place this value in the Google Ads <strong>Tracking template</strong> field. Transparency parameter: <code>redirect</code>. Only the visible <code>redirect</code> parameter selects the immediate next-hop destination. Alias-only templates (<code>final_url</code> / <code>url</code> / <code>lpurl</code> without <code>redirect</code>) are rejected.</p>
+    <h3>Working encoded example</h3>
+    <pre>https://app.clickronix.com/click?redirect=https%3A%2F%2Fclickronix.com%2F</pre>
+    <p class="note">This example uses an encoded HTTPS destination for manual testing. It is not the Ads tracking template.</p>
 
     <h2>Flow</h2>
     <p>Google Ads tracking template → <code>{{ $trackerHost }}/click</code> → server-side HTTP 302 to the declared landing URL → optional Clickronix JavaScript tag on the landing page.</p>
