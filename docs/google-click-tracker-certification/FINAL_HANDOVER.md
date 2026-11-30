@@ -10,6 +10,7 @@
 | Operator HTTP verification (UTC) | **2026-11-30 05:34:19** and **05:35:30** |
 | Rollback SHA (full) | `10c22ad6d0ce92581e1786c129cbf853c79e235e` |
 | Docs encoded-example SHA (repo) | `12137f5e80df448a106f059dd9df329a782c5172` |
+| Isolation tests + this handover SHA | `3e7fc49e15945dd36f58f8334f3d4c12079354ec` |
 | Public G6 docs verify | **PENDING** until `12137f5` (or later) is on production and live HTML confirmed |
 
 ## What was completed in this pass (only remaining gaps)
