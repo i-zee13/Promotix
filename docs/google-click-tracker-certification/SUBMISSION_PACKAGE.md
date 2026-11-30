@@ -3,11 +3,13 @@
 **Status:** Ready for **manual** Google application completion.  
 **Do not auto-submit.** Approval remains pending until Google grants it.
 
-**Deployed production:** `app.clickronix.com` · `/var/www/Promotix` · `revamp` @ `6d4f9f3`  
+**Deployed production (app):** `app.clickronix.com` · `/var/www/Promotix` · `revamp` @ `6d4f9f3`  
+**Deployed production (docs + log review):** `12137f5` · docs **07:12:05 UTC** · origin logs **2026-11-30**  
 **Evidence folder:** `docs/google-click-tracker-certification/`  
 **Public docs:** https://app.clickronix.com/docs/click-tracker  
 **Tracker endpoint:** https://app.clickronix.com/click  
-**Contact:** support@clickronix.com · **Org:** Clickronix LLC
+**Contact:** support@clickronix.com · **Org:** Clickronix LLC  
+**Tenant isolation:** **15/15 PASS**
 
 ---
 
@@ -95,13 +97,14 @@ X-RateLimit-Limit: 600
 | Conflicting `final_url` | 400 |
 | `http://` destination | 400 |
 
-### Public docs
+### Public docs (G6 — verified 2026-11-30 07:12:05 UTC @ `12137f5`)
 
 ```text
 GET https://app.clickronix.com/docs/click-tracker → 200 (unauthenticated)
 ```
 
-Full parameter registry verified in live HTML (see `PRODUCTION_VERIFICATION.md`).
+Confirmed live: tracking template as non-clickable plain text; working encoded redirect example; metadata registry + parameter disclosures; destination aliases and rejection rules. Full registry also in `PRODUCTION_VERIFICATION.md`.  
+**Google application form field consistency:** pending owner completion.
 
 ---
 
@@ -127,16 +130,18 @@ Operator remaining steps (single checklist): **`OPERATOR_REMAINING_CHECKLIST.md`
 
 ## Remaining genuine blockers before clicking “Submit” in Google’s form
 
-1. **G6 PENDING** — deploy/verify docs SHA `12137f5` (encoded example) on live `/docs/click-tracker`.  
-2. **G5 — Live Google Ads Tracking template + built-in Test** for accounts under review.  
-3. **Google form business fields** (legal entity, screenshots, privacy/terms as required).  
-4. **Optional:** SSH log/WAF review; isolated MySQL full PHPUnit (never production DB).
+1. **G5 — Live Google Ads Tracking template + built-in Test** for accounts under review (owner).  
+2. **Google form business fields** + consistency with live docs (legal entity, screenshots, privacy/terms as required) (owner).  
+3. **Developer outstanding:** isolated MySQL full PHPUnit (never production DB); external CDN/WAF console review if applicable.
 
 See **`FINAL_HANDOVER.md`** and **`GATES_G1_G9.md`**.
-**Not blockers for tracker transparency evidence itself:**
+
+**Confirmed (not blockers for transparency evidence):**
 
 - Core P0 redirect matrix (prod @ `6d4f9f3`)  
+- Public docs G6 (prod @ `12137f5`, 07:12:05 UTC)  
+- Origin nginx/laravel log review (2026-11-30 @ `12137f5`: 37 tracking reqs → 24×302, 13×400, **0×403**, **0×429**, **0** WAF keywords; Laravel error/throttle/invalid-redirect **0**) — origin scope only; not a load test / not full CDN claim  
 - TLS for `app.clickronix.com`  
 - Rate limit 600 + sessionless `/click`  
 - Nested URL preservation  
-- Isolation suite (joinLandingVisit)
+- Tenant isolation **15/15**

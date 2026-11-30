@@ -84,9 +84,36 @@ QA destination ownership check (direct, not via `/click` follow): `https://click
 
 **NOT VERIFIED** — no authorized Google Ads API/UI read access from this session; no live DB tunnel. Repo generators emit the correct template; live account/campaign settings require manual/UI confirmation.
 
-### 4) Production logs / 429 / WAF
+### 4) Production origin logs / 403 / 429 / WAF keywords — **DONE** (operator)
 
-**NOT VERIFIED** — SSH to production still unavailable from this agent (`Permission denied`). Operator reported no unexpected auth/WAF on tested curls. Log review remains an operator task if needed.
+| Item | Value |
+|------|--------|
+| Deployed SHA at review | `12137f5e80df448a106f059dd9df329a782c5172` |
+| Verification date | **2026-11-30** |
+| Scope | Origin Hostinger **nginx** access logs for tracking path + post-deploy **Laravel** `storage/logs` classification |
+| Not claimed | Comprehensive external CDN/WAF provider panels; load/stress testing |
+
+**Nginx tracking-request counts (operator):**
+
+| Metric | Count |
+|--------|------:|
+| Total tracking requests | 37 |
+| HTTP 302 | 24 |
+| HTTP 400 | 13 |
+| HTTP 403 | **0** |
+| HTTP 429 | **0** |
+| WAF/challenge keyword matches | **0** |
+
+**Post-deployment Laravel log classification (operator):**
+
+| Class | Count |
+|-------|------:|
+| Production error matches | **0** |
+| Production warning matches | **0** |
+| Tracker-related entries | **0** |
+| Throttle-related entries | **0** |
+| Invalid redirect log entries | **0** |
+| Forbidden entries | **0** |
 
 ## Isolated automated tests (not production DB)
 
@@ -147,9 +174,9 @@ OK (41 tests, 92 assertions)
 
 Full list: see `PHASE_A_B_HANDOVER.md` §B5.
 
-### Still NOT VERIFIED
+### Still outstanding / NOT VERIFIED
 
 - Live Google Ads installed templates / built-in Test  
-- Production nginx/laravel log WAF/429 review (SSH)  
-- Full MySQL PHPUnit on isolated CI  
-- Dedicated non-clickronix advertiser QA Final URL campaign test  
+- Full MySQL PHPUnit on isolated CI (never production DB)  
+- External CDN/WAF console verification **if** traffic terminates behind a provider not covered by origin nginx logs  
+- Dedicated non-clickronix advertiser QA Final URL campaign test 

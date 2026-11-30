@@ -4,30 +4,14 @@ Do **not** re-run the already-passing RED redirect matrix unless investigating a
 
 ---
 
-## A) G6 — Deploy docs commit and verify publicly
+## A) G6 — Public docs — **DONE**
 
-```bash
-ssh -p 65002 u124720530@145.79.26.215
-cd /var/www/Promotix
-git fetch origin
-git rev-parse HEAD
-git pull origin revamp
-# Expect HEAD to include 12137f5 (docs encoded example) or later
-php artisan view:clear
-php artisan config:clear   # if needed
-```
-
-Public verify (from any machine, no `-k`):
-
-```bash
-curl -sS https://app.clickronix.com/docs/click-tracker | rg -n 'Working encoded example|Do not treat unresolved|redirect=https%3A%2F%2Fclickronix.com%2F'
-```
-
-**G6 → PASS** only when those strings appear on the live page.
+Verified **2026-11-30 07:12:05 UTC** @ SHA `12137f5e80df448a106f059dd9df329a782c5172`: HTTP 200; non-clickable template; encoded example; registry; aliases/rejection rules.  
+Google form consistency still owner-pending.
 
 ---
 
-## B) G5 / G4 — Google Ads tracking templates + built-in Test
+## B) G5 / G4 — Google Ads tracking templates + built-in Test — **OUTSTANDING (owner)**
 
 For each certification-relevant Google Ads **account**:
 
@@ -51,30 +35,37 @@ https://app.clickronix.com/click?redirect={lpurl}
 
 ---
 
-## C) G9 — Production 403 / 429 / WAF log verification (SSH)
+## C) G9 — Production origin 403 / 429 / WAF log verification — **DONE**
+
+| Field | Value |
+|-------|--------|
+| Date | **2026-11-30** |
+| SHA | `12137f5e80df448a106f059dd9df329a782c5172` |
+| Scope | Origin nginx tracking requests + Laravel post-deploy log classification |
+| Not claimed | Full CDN/WAF provider coverage; load testing |
+
+**Nginx:** total **37** · 302 **24** · 400 **13** · 403 **0** · 429 **0** · WAF/challenge keywords **0**  
+
+**Laravel:** errors **0** · warnings **0** · tracker **0** · throttle **0** · invalid redirect **0** · forbidden **0**
+
+Reference commands (already executed; do not re-run unless investigating a regression):
 
 ```bash
 ssh -p 65002 u124720530@145.79.26.215
 cd /var/www/Promotix
 git rev-parse HEAD
 
-# Nginx access (adjust paths if Hostinger layout differs)
 sudo rg -n ' (/click|docs/click-tracker) .*( 403 | 429 )' /var/log/nginx/*.log 2>/dev/null | tail -200
 sudo rg -n ' 403 | 429 |challenge|captcha|cf-ray|waf' /var/log/nginx/*.log 2>/dev/null | rg '/click' | tail -200
 
-# Laravel
 rg -n 'throttle|429|Invalid redirect|Invalid or missing|Forbidden' storage/logs/laravel*.log | tail -200
 
-# Optional last 24h summary counts (if access log format is combined):
 sudo awk '$7 ~ /\/click/ && $9 ~ /^(403|429)$/ {c[$9]++} END {for (k in c) print k, c[k]}' /var/log/nginx/access.log 2>/dev/null
 ```
 
-Record: UTC time, log path, counts of 403/429 on `/click`, any WAF/challenge lines.  
-**Do not** run load/stress tests.
-
 ---
 
-## D) Full PHPUnit on isolated MySQL (never production DB)
+## D) Full PHPUnit on isolated MySQL (never production DB) — **OUTSTANDING (developer)**
 
 ```bash
 # Example throwaway MySQL (CI or local Docker — NOT Hostinger live DB / live-db-tunnel)
@@ -93,15 +84,15 @@ php vendor/bin/phpunit 2>&1 | tee phpunit-full-isolated.txt
 
 Forbidden: pointing RefreshDatabase at the live `u124720530_*` database.
 
+Optional: if an external CDN/WAF sits in front of origin, review that provider’s console for `/click` 403/429/challenge counts for the same window and attach results.
+
 ---
 
-## E) Record after each step
+## E) Record after each remaining step
 
 | Field | Value |
 |-------|--------|
 | UTC | |
-| `git rev-parse HEAD` on server | |
-| G6 live docs grep result | |
 | Ads Test screenshot filename | |
-| `/click` 403/429 counts | |
 | Full PHPUnit summary line | |
+| External CDN/WAF notes (if any) | |
