@@ -70,3 +70,12 @@ php vendor/bin/phpunit
 | `CLICK_TRACKER_FINAL_URL_SUFFIX` | empty unless required | Optional suffix only |
 
 After deploy: `php artisan config:clear` or intentional `config:cache` with these values present.
+
+## Production verification (post-deploy)
+
+- Deployed: `/var/www/Promotix` · commit **`6d4f9f3`** · rollback **`10c22ad`**
+- Operator HTTP matrix **PASS** (see `PRODUCTION_VERIFICATION.md`)
+- Live docs + nested Location checks **PASS**
+- Submission copy-ready answers: `SUBMISSION_PACKAGE.md`
+- Outstanding: live Ads template audit (manual), optional CI MySQL suite, optional prod log scan
+
