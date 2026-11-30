@@ -127,11 +127,12 @@ Operator remaining steps (single checklist): **`OPERATOR_REMAINING_CHECKLIST.md`
 
 ## Remaining genuine blockers before clicking “Submit” in Google’s form
 
-1. **G5 — Live Google Ads Tracking template + built-in Test** for accounts under review.  
-2. **Google form business fields** (legal entity, screenshots, privacy/terms as required).  
-3. **Optional:** deploy docs commit so live page includes the new encoded-example block (registry already live).  
+1. **G6 PENDING** — deploy/verify docs SHA `12137f5` (encoded example) on live `/docs/click-tracker`.  
+2. **G5 — Live Google Ads Tracking template + built-in Test** for accounts under review.  
+3. **Google form business fields** (legal entity, screenshots, privacy/terms as required).  
 4. **Optional:** SSH log/WAF review; isolated MySQL full PHPUnit (never production DB).
 
+See **`FINAL_HANDOVER.md`** and **`GATES_G1_G9.md`**.
 **Not blockers for tracker transparency evidence itself:**
 
 - Core P0 redirect matrix (prod @ `6d4f9f3`)  

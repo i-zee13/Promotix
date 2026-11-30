@@ -1,94 +1,107 @@
-# Consolidated operator checklist (remaining evidence only)
+# Consolidated operator checklist — remaining gaps only
 
-Do these once. Do not re-run already-passing first-hop RED matrix unless investigating a regression.
+Do **not** re-run the already-passing RED redirect matrix unless investigating a regression.
 
-## 1) Deploy docs-only tweak (when authorized)
+---
 
-Local/repo change adds:
-
-- Non-clickable note for `{lpurl}` template
-- Working encoded example block
-
-On server after pull of the docs commit:
+## A) G6 — Deploy docs commit and verify publicly
 
 ```bash
+ssh -p 65002 u124720530@145.79.26.215
 cd /var/www/Promotix
+git fetch origin
 git rev-parse HEAD
 git pull origin revamp
+# Expect HEAD to include 12137f5 (docs encoded example) or later
 php artisan view:clear
-# optional: php artisan config:clear
-curl -sS https://app.clickronix.com/docs/click-tracker | head
+php artisan config:clear   # if needed
 ```
 
-Confirm page shows the encoded example in `<pre>`, not as an `<a href>` with `{lpurl}`.
+Public verify (from any machine, no `-k`):
 
-## 2) Google Ads configuration (G4/G5) — authorized account owner
+```bash
+curl -sS https://app.clickronix.com/docs/click-tracker | rg -n 'Working encoded example|Do not treat unresolved|redirect=https%3A%2F%2Fclickronix.com%2F'
+```
 
-For each certification-relevant Google Ads account:
+**G6 → PASS** only when those strings appear on the live page.
 
-1. **Settings → Account settings → Tracking** (account URL options)  
-2. Each relevant **Campaign → Settings → Tracking template**  
-3. Ad group / ad overrides if used  
+---
 
-Must equal exactly:
+## B) G5 / G4 — Google Ads tracking templates + built-in Test
+
+For each certification-relevant Google Ads **account**:
+
+1. Open **Google Ads → Settings (account) → Tracking** (account-level URL options).  
+2. Open each relevant **Campaign → Settings → Additional settings → Tracking template**.  
+3. Check **ad group** / **ad** overrides if used.
+
+**Required value (exact):**
 
 ```text
 https://app.clickronix.com/click?redirect={lpurl}
 ```
 
-Reject if you find: `track.clickronix.com`, `/click?url=`, `/click?final_url=`, or foreign trackers undisclosed.
+**Fail / remediate if you see:** `track.clickronix.com`, `/click?url=`, `/click?final_url=`, or any undisclosed third-party tracker host.
 
-4. Google Ads **Tracking template Test** on one authorized ad/Final URL — capture sanitized screenshot (pass/fail).  
-5. Record: customer uses Clickronix tracker **yes/no** based on **installed template**, not merely API/OAuth or JS tag.
+4. On one authorized ad with a real Final URL, run Google Ads **Tracking template → Test**.  
+5. Capture sanitized screenshot (pass/fail + resolved URL).  
+6. Answer “do customers use Clickronix tracker?” based on **installed template**, not OAuth/API or JS tag alone.
 
-**Do not mutate** live Ads without separate permission.
+**Do not change live Ads** without separate written permission.
 
-## 3) Production logs / WAF (G9) — SSH
+---
+
+## C) G9 — Production 403 / 429 / WAF log verification (SSH)
 
 ```bash
 ssh -p 65002 u124720530@145.79.26.215
 cd /var/www/Promotix
-git rev-parse HEAD   # expect app SHA 6d4f9f3 or later docs SHA if pulled
+git rev-parse HEAD
 
-# Adjust log paths to your nginx/laravel layout:
-sudo rg -n "\" (403|429) \"|/click|challenge|cf-|waf" /var/log/nginx/*.log 2>/dev/null | tail -100
-rg -n "throttle|429|Invalid redirect|Invalid or missing" storage/logs/laravel.log | tail -100
+# Nginx access (adjust paths if Hostinger layout differs)
+sudo rg -n ' (/click|docs/click-tracker) .*( 403 | 429 )' /var/log/nginx/*.log 2>/dev/null | tail -200
+sudo rg -n ' 403 | 429 |challenge|captcha|cf-ray|waf' /var/log/nginx/*.log 2>/dev/null | rg '/click' | tail -200
+
+# Laravel
+rg -n 'throttle|429|Invalid redirect|Invalid or missing|Forbidden' storage/logs/laravel*.log | tail -200
+
+# Optional last 24h summary counts (if access log format is combined):
+sudo awk '$7 ~ /\/click/ && $9 ~ /^(403|429)$/ {c[$9]++} END {for (k in c) print k, c[k]}' /var/log/nginx/access.log 2>/dev/null
 ```
 
-Record unexpected 403/429/WAF/auth redirects. Do not run stress tests.
+Record: UTC time, log path, counts of 403/429 on `/click`, any WAF/challenge lines.  
+**Do not** run load/stress tests.
 
-## 4) Optional dedicated advertiser QA destination (G3 enhancement)
+---
 
-Using a **registered** customer/test domain Final URL (not only clickronix.com):
-
-```bash
-curl -sS -D - -o /dev/null --max-redirs 0 \
-  --get --data-urlencode 'redirect=https://YOUR-QA-DOMAIN/?utm_source=qa&a=1&a=2#t' \
-  'https://app.clickronix.com/click'
-```
-
-Then separately inspect the destination site (not via aggressive paid clicks).
-
-## 5) Isolated MySQL full PHPUnit (never production DB)
+## D) Full PHPUnit on isolated MySQL (never production DB)
 
 ```bash
-# On CI/staging with throwaway MySQL:
+# Example throwaway MySQL (CI or local Docker — NOT Hostinger live DB / live-db-tunnel)
 export DB_CONNECTION=mysql
 export DB_HOST=127.0.0.1
-export DB_PORT=3306
+export DB_PORT=3308
 export DB_DATABASE=promotix_testing
-export DB_USERNAME=...
-export DB_PASSWORD=...
+export DB_USERNAME=promotix
+export DB_PASSWORD=testing
 export CACHE_STORE=array
 export SESSION_DRIVER=array
-php vendor/bin/phpunit
+export APP_ENV=testing
+
+php vendor/bin/phpunit 2>&1 | tee phpunit-full-isolated.txt
 ```
 
-Do **not** point at Hostinger live DB / `scripts/live-db-tunnel.sh` for RefreshDatabase.
+Forbidden: pointing RefreshDatabase at the live `u124720530_*` database.
 
-## 6) TLS re-check anytime
+---
 
-```bash
-echo | openssl s_client -servername app.clickronix.com -connect app.clickronix.com:443 2>/dev/null | openssl x509 -noout -subject -issuer -dates
-curl -vI https://app.clickronix.com/docs/click-tracker 2>&1 | rg -i 'subject:|issuer:|expire|HTTP/'
-```
+## E) Record after each step
+
+| Field | Value |
+|-------|--------|
+| UTC | |
+| `git rev-parse HEAD` on server | |
+| G6 live docs grep result | |
+| Ads Test screenshot filename | |
+| `/click` 403/429 counts | |
+| Full PHPUnit summary line | |
