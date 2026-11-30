@@ -3,8 +3,11 @@
 namespace App\Providers;
 
 use App\Services\Mail\SmtpConfigResolver;
-use Illuminate\Support\ServiceProvider;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -25,6 +28,12 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Schema::defaultStringLength(191);
+
+        RateLimiter::for('click-tracker', function (Request $request) {
+            $max = max(1, (int) config('click-tracker.rate_limit_per_minute', 600));
+
+            return Limit::perMinute($max)->by($request->ip() ?: 'click-tracker');
+        });
 
         try {
             SmtpConfigResolver::apply();

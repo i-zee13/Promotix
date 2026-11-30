@@ -18,6 +18,7 @@
     $gtmIconSrc = url('/images/google-tag-manager.svg') . (is_file($gtmIconPath) ? '?v=' . filemtime($gtmIconPath) : '');
     $wpIconSrc = url('/images/wordpress.svg') . (is_file($wpIconPath) ? '?v=' . filemtime($wpIconPath) : '');
     $googleAdsTrackingTemplate = GoogleAdsClickRedirect::trackingTemplateUrl();
+    $googleAdsFinalUrlSuffix = GoogleAdsClickRedirect::finalUrlSuffix();
     $googleAdsFinalUrl = 'https://' . $domain->hostname . '/';
     $methods = [
         ['key' => 'gtm', 'title' => 'Google Tag Manager', 'icon' => 'gtm'],
@@ -242,6 +243,16 @@
                 <code class="block flex-1 break-all rounded-[8px] border border-white/10 bg-black/40 px-3 py-2 text-[11px] text-white/90">{{ $googleAdsTrackingTemplate }}</code>
                 <button type="button" class="figma-domain-setup__copy-btn shrink-0" @click="copyText(@js($googleAdsTrackingTemplate))">Copy</button>
             </div>
+            <p class="mt-[14px] text-[11px] font-medium uppercase tracking-wide text-white/55">Final URL suffix <span class="normal-case tracking-normal text-white/40">(optional)</span></p>
+            <div class="mt-[6px] flex flex-wrap items-start gap-2">
+                <code class="block flex-1 break-all rounded-[8px] border border-white/10 bg-black/40 px-3 py-2 text-[11px] text-white/90">{{ $googleAdsFinalUrlSuffix !== '' ? $googleAdsFinalUrlSuffix : '(none — auto-tagging supplies click IDs)' }}</code>
+                @if ($googleAdsFinalUrlSuffix !== '')
+                    <button type="button" class="figma-domain-setup__copy-btn shrink-0" @click="copyText(@js($googleAdsFinalUrlSuffix))">Copy</button>
+                @endif
+            </div>
+            <p class="mt-[8px] text-[11px] text-white/50">
+                Final URL suffix is a parameter string only (no <code>{lpurl}</code>, no leading <code>?</code>). It is not the Tracking template.
+            </p>
             <p class="mt-[12px] text-[11px] text-white/55">
                 Dashboard rule: <strong>1 unique gclid / gbraid / wbraid = 1 Google Ads click</strong> (duplicate pageviews are not counted as extra clicks).
             </p>

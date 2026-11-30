@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\ClickTrackerEvent;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
@@ -24,6 +25,25 @@ final class TransparentClickTracker
         'cx_network',
         'cx_matchtype',
         'cx_placement',
+    ];
+
+    /** @var list<string> */
+    public const DESTINATION_ALIASES = [
+        'final_url',
+        'url',
+        'lpurl',
+    ];
+
+    /** @var array<string, list<string>> */
+    public const REGISTRY_ALIASES = [
+        'cx_campaign' => ['campaign_id', 'campaignid', 'gad_campaignid'],
+        'cx_adgroup' => ['adgroup_id', 'adgroupid'],
+        'cx_creative' => ['creative'],
+        'cx_keyword' => ['keyword'],
+        'cx_device' => ['device'],
+        'cx_network' => ['network'],
+        'cx_matchtype' => ['matchtype'],
+        'cx_placement' => ['placement'],
     ];
 
     public static function mintId(): string
@@ -47,6 +67,11 @@ final class TransparentClickTracker
 
     public static function landingUrl(Request $request): string
     {
+        $queryString = (string) ($request->server->get('QUERY_STRING') ?? '');
+        if ($queryString !== '' && self::hasAmbiguousDestinationKeys($queryString)) {
+            return '';
+        }
+
         $redirect = $request->query('redirect');
 
         if (! is_string($redirect)) {
@@ -59,19 +84,71 @@ final class TransparentClickTracker
             return '';
         }
 
-        foreach (['final_url', 'url', 'lpurl'] as $alias) {
+        foreach (self::DESTINATION_ALIASES as $alias) {
             $value = $request->query($alias);
 
-            if (
-                $value !== null &&
-                (! is_string($value) ||
-                 trim($value) !== $redirect)
-            ) {
+            if ($value === null) {
+                continue;
+            }
+
+            if (! is_string($value) || trim($value) !== $redirect) {
                 return '';
             }
         }
 
         return $redirect;
+    }
+
+    /**
+     * Detect duplicate / array-style / case / encoded destination keys in raw QUERY_STRING.
+     */
+    public static function hasAmbiguousDestinationKeys(string $queryString): bool
+    {
+        $counts = [
+            'redirect' => 0,
+            'final_url' => 0,
+            'url' => 0,
+            'lpurl' => 0,
+        ];
+        $arrayStyle = false;
+
+        foreach (explode('&', $queryString) as $pair) {
+            if ($pair === '') {
+                continue;
+            }
+
+            $rawKey = explode('=', $pair, 2)[0];
+            $decoded = strtolower(rawurldecode(str_replace('+', ' ', $rawKey)));
+
+            foreach (array_keys($counts) as $name) {
+                if ($decoded === $name) {
+                    $counts[$name]++;
+                    continue 2;
+                }
+
+                if (str_starts_with($decoded, $name.'[')) {
+                    $arrayStyle = true;
+                    $counts[$name]++;
+                    continue 2;
+                }
+            }
+        }
+
+        if ($arrayStyle) {
+            return true;
+        }
+
+        if ($counts['redirect'] !== 1) {
+            return true;
+        }
+
+        foreach (self::DESTINATION_ALIASES as $alias) {
+            if ($counts[$alias] > 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -87,17 +164,7 @@ final class TransparentClickTracker
             }
         }
 
-        $aliases = [
-            'cx_campaign' => ['campaign_id', 'campaignid', 'gad_campaignid'],
-            'cx_adgroup' => ['adgroup_id', 'adgroupid'],
-            'cx_creative' => ['creative'],
-            'cx_keyword' => ['keyword'],
-            'cx_device' => ['device'],
-            'cx_network' => ['network'],
-            'cx_matchtype' => ['matchtype'],
-            'cx_placement' => ['placement'],
-        ];
-        foreach ($aliases as $cxKey => $from) {
+        foreach (self::REGISTRY_ALIASES as $cxKey => $from) {
             if (isset($out[$cxKey])) {
                 continue;
             }
@@ -132,7 +199,7 @@ final class TransparentClickTracker
     public static function cxtrkFromPayload(array $data): ?string
     {
         $direct = strtoupper(trim((string) ($data['cxtrk'] ?? '')));
-        if (str_starts_with($direct, 'CXTRK_')) {
+        if (preg_match('/^CXTRK_[A-F0-9]{16}$/D', $direct)) {
             return $direct;
         }
 
@@ -144,10 +211,20 @@ final class TransparentClickTracker
         if ($query === '') {
             return null;
         }
-        parse_str($query, $parsed);
-        $fromUrl = strtoupper(trim((string) ($parsed['cxtrk'] ?? '')));
 
-        return str_starts_with($fromUrl, 'CXTRK_') ? $fromUrl : null;
+        foreach (explode('&', $query) as $pair) {
+            $parts = explode('=', $pair, 2);
+            $key = rawurldecode(str_replace('+', ' ', $parts[0]));
+            if (strcasecmp($key, 'cxtrk') !== 0) {
+                continue;
+            }
+            $value = strtoupper(rawurldecode(str_replace('+', ' ', $parts[1] ?? '')));
+            if (preg_match('/^CXTRK_[A-F0-9]{16}$/D', $value)) {
+                return $value;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -188,25 +265,37 @@ final class TransparentClickTracker
 
     /**
      * Link a landing-page visit (tag ingest) back to the /click audit row.
+     * Never reassigns domain/tenant ownership.
      *
      * @param  array<string, mixed>  $data
      */
     public static function joinLandingVisit(int $domainId, int $visitId, array $data): void
     {
-        if (! Schema::hasTable('click_tracker_events') || $visitId <= 0) {
+        if (! Schema::hasTable('click_tracker_events') || $visitId <= 0 || $domainId <= 0) {
             return;
         }
 
-        $cxtrk = self::cxtrkFromPayload($data);
-        $now = now();
+        if (Schema::hasTable('visits')) {
+            $ownsVisit = DB::table('visits')
+                ->where('id', $visitId)
+                ->where('domain_id', $domainId)
+                ->exists();
+            if (! $ownsVisit) {
+                return;
+            }
+        }
 
-        if ($cxtrk) {
+        $now = now();
+        $cxtrk = self::cxtrkFromPayload($data);
+
+        if ($cxtrk !== null) {
             ClickTrackerEvent::query()
                 ->where('cxtrk_id', $cxtrk)
+                ->where('domain_id', $domainId)
                 ->whereNull('landing_visit_id')
+                ->limit(1)
                 ->update([
                     'landing_visit_id' => $visitId,
-                    'domain_id' => $domainId,
                     'joined_at' => $now,
                     'updated_at' => $now,
                 ]);
@@ -220,24 +309,32 @@ final class TransparentClickTracker
                 continue;
             }
 
-            $row = ClickTrackerEvent::query()
+            $candidates = ClickTrackerEvent::query()
                 ->where('click_id', $id)
-                ->where(function ($q) use ($domainId): void {
-                    $q->where('domain_id', $domainId)->orWhereNull('domain_id');
+                ->where(function ($q) use ($type): void {
+                    $q->where('click_id_type', $type)->orWhereNull('click_id_type');
                 })
+                ->where('domain_id', $domainId)
                 ->whereNull('landing_visit_id')
-                ->orderByDesc('id')
-                ->first();
+                ->orderBy('id')
+                ->limit(2)
+                ->get(['id']);
 
-            if ($row) {
-                $row->fill([
-                    'landing_visit_id' => $visitId,
-                    'domain_id' => $domainId,
-                    'joined_at' => $now,
-                ])->save();
-
-                return;
+            if ($candidates->count() !== 1) {
+                continue;
             }
+
+            ClickTrackerEvent::query()
+                ->where('id', $candidates->first()->id)
+                ->where('domain_id', $domainId)
+                ->whereNull('landing_visit_id')
+                ->update([
+                    'landing_visit_id' => $visitId,
+                    'joined_at' => $now,
+                    'updated_at' => $now,
+                ]);
+
+            return;
         }
     }
 }

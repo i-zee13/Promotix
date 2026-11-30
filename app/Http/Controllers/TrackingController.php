@@ -218,7 +218,12 @@ class TrackingController extends Controller
                 PaidMarketingClick::create($clickPayload);
             }
 
-            if (Schema::hasTable('visits')) {
+            // Parallel tracking: /click may be a Google background measurement hit.
+            // Do not invent a browser session in visits unless explicitly enabled.
+            if (
+                config('click-tracker.create_browser_visit_on_server_click')
+                && Schema::hasTable('visits')
+            ) {
                 $visitPayload = [
                     'domain_id' => $domain->id,
                     'session_id' => null,
@@ -240,9 +245,9 @@ class TrackingController extends Controller
                     'updated_at' => UserTimezone::nowUtc(),
                 ];
 
-            if (Schema::hasColumn('visits', 'browser_version')) {
-                $visitPayload['browser_version'] = $browser['version'];
-            }
+                if (Schema::hasColumn('visits', 'browser_version')) {
+                    $visitPayload['browser_version'] = $browser['version'];
+                }
                 if (Schema::hasColumn('visits', 'gclid')) {
                     $visitPayload['gclid'] = $data['gclid'] ?? null;
                 }

@@ -33,7 +33,16 @@ final class GoogleAdsClickRedirect
     {
         $base = TransparentClickTracker::baseUrl($baseUrl);
 
-        return $base . '/click?redirect={lpurl}';    }
+        return $base.'/click?redirect={lpurl}';    }
+
+    /**
+     * Optional Google Ads Final URL suffix (parameter string only, no {lpurl}).
+     * Auto-tagging supplies click IDs; Clickronix does not require a mandatory suffix.
+     */
+    public static function finalUrlSuffix(): string
+    {
+        return trim((string) config('click-tracker.final_url_suffix', ''));
+    }
 
     /**
      * @return array<string, mixed>

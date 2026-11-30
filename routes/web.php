@@ -50,7 +50,22 @@ Route::match(['post', 'options'], '/ip-check', [IpFilterController::class, 'chec
 Route::match(['get', 'post', 'options'], '/t/collect', [TrackingController::class, 'collect'])->middleware('throttle:240,1')->name('t.collect');
 // GET must be allowed: the embedded tag falls back to an <img> pixel (query string) when sendBeacon/fetch fail.
 Route::match(['get', 'post', 'options'], '/ingest/visit', [TrackingController::class, 'collect'])->middleware('throttle:240,1')->name('ingest.visit');
-Route::get('/click', [TrackingController::class, 'googleAdsClick'])->middleware('throttle:120,1')->name('google-ads.click');
+$publicTrackerWithoutSession = [
+    \Illuminate\Cookie\Middleware\EncryptCookies::class,
+    \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
+    \Illuminate\Session\Middleware\StartSession::class,
+    \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+    \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
+    \App\Http\Middleware\SetUserTimezone::class,
+    \App\Http\Middleware\EnsureTwoFactorPassed::class,
+    \App\Http\Middleware\EnsureOnboardingComplete::class,
+    \App\Http\Middleware\EnsureProtectionAccess::class,
+];
+
+Route::get('/click', [TrackingController::class, 'googleAdsClick'])
+    ->middleware('throttle:click-tracker')
+    ->withoutMiddleware($publicTrackerWithoutSession)
+    ->name('google-ads.click');
 Route::match(['post', 'options'], '/api/v1/conversion', [\App\Http\Controllers\ConversionController::class, 'store'])
     ->middleware('throttle:120,1')
     ->name('api.v1.conversion');
@@ -65,7 +80,7 @@ Route::get('/docs/click-tracker', function () {
         'trackerHost' => \App\Support\TransparentClickTracker::baseUrl(),
         'template' => \App\Support\GoogleAdsClickRedirect::trackingTemplateUrl(),
     ]);
-})->name('click-tracker.docs');
+})->withoutMiddleware($publicTrackerWithoutSession)->name('click-tracker.docs');
 Route::match(['post', 'options'], '/ingest/session-recording', [TrackingController::class, 'sessionRecording'])->middleware('throttle:120,1')->name('ingest.session-recording');
 Route::get('/media/flags/{code}', [CountryFlagController::class, 'show'])
     ->where('code', '[a-zA-Z]{2}')
